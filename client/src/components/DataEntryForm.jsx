@@ -1,0 +1,187 @@
+import { useState } from 'react';
+import { createRate } from '../api/client.js';
+import { REGIONS } from '../constants/regions.js';
+
+const INITIAL_FORM = {
+  vessel: '',
+  region: REGIONS[0],
+  date: '',
+  hireRate: '',
+  marketRate: '',
+  hsCode: '',
+};
+
+export default function DataEntryForm({ role, vessels, onSaved }) {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  function updateField(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setStatus(null);
+    setSubmitting(true);
+
+    try {
+      const payload = {
+        vessel: form.vessel.trim(),
+        region: form.region,
+        date: form.date,
+        hireRate: Number(form.hireRate),
+        marketRate: Number(form.marketRate),
+        hsCode: form.hsCode.trim(),
+      };
+
+      const saved = await createRate(payload, role);
+      setStatus({
+        type: 'success',
+        message: `Saved ${saved.vessel} on ${saved.date} (Hire: ${saved.hireRate}, Market: ${saved.marketRate}, HS: ${saved.hsCode}).`,
+      });
+      setForm((prev) => ({
+        ...prev,
+        date: '',
+        hireRate: '',
+        marketRate: '',
+      }));
+      onSaved?.(saved);
+    } catch (err) {
+      setStatus({
+        type: 'error',
+        message: err.message || 'Could not save entry.',
+        details: err.details,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="card entry-card" aria-labelledby="entry-form-title">
+      <div className="entry-card__header">
+        <div>
+          <h2 id="entry-form-title" className="card-title">
+            Daily Rate Entry
+          </h2>
+          <p className="entry-card__subtitle">
+            Add one record per vessel per day. HS codes are only visible in the per-vessel view.
+          </p>
+        </div>
+        <span className="admin-pill">Admin Only</span>
+      </div>
+
+      <form className="entry-form" onSubmit={handleSubmit}>
+        <div className="entry-form__grid">
+          <div className="form-field">
+            <label htmlFor="entry-vessel">Vessel</label>
+            <input
+              id="entry-vessel"
+              type="text"
+              list="vessel-suggestions"
+              placeholder="e.g. East Bangkok"
+              value={form.vessel}
+              onChange={(e) => updateField('vessel', e.target.value)}
+              required
+            />
+            <datalist id="vessel-suggestions">
+              {vessels.map((vessel) => (
+                <option key={vessel} value={vessel} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="entry-region">Region</label>
+            <select
+              id="entry-region"
+              value={form.region}
+              onChange={(e) => updateField('region', e.target.value)}
+              required
+            >
+              {REGIONS.map((region) => (
+                <option key={region} value={region}>
+                  {region}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="entry-date">Date</label>
+            <input
+              id="entry-date"
+              type="date"
+              value={form.date}
+              onChange={(e) => updateField('date', e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="entry-hire">Hire Rate</label>
+            <input
+              id="entry-hire"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="e.g. 110"
+              value={form.hireRate}
+              onChange={(e) => updateField('hireRate', e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="entry-market">Market Rate</label>
+            <input
+              id="entry-market"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="e.g. 114"
+              value={form.marketRate}
+              onChange={(e) => updateField('marketRate', e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="entry-hs">HS Code</label>
+            <input
+              id="entry-hs"
+              type="text"
+              placeholder="e.g. HS1_45"
+              value={form.hsCode}
+              onChange={(e) => updateField('hsCode', e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        <div className="entry-form__footer">
+          <button type="submit" className="primary-btn" disabled={submitting}>
+            {submitting ? 'Saving...' : 'Save Daily Entry'}
+          </button>
+
+          {status && (
+            <div
+              className={`status-banner status-banner--${status.type}`}
+              role={status.type === 'error' ? 'alert' : 'status'}
+            >
+              <span>{status.message}</span>
+              {Array.isArray(status.details) && status.details.length > 0 && (
+                <ul className="status-banner__list">
+                  {status.details.map((detail) => (
+                    <li key={detail}>{detail}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}
