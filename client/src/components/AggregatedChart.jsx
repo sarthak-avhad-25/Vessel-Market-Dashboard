@@ -21,7 +21,7 @@ import {
   renderChartGradients,
 } from './brushConfig.jsx';
 
-export default function AggregatedChart({ data, loading, error, theme = 'light' }) {
+export default function AggregatedChart({ data, loading, error, region, theme = 'light' }) {
   const isDark = theme === 'dark';
   const hireStroke = isDark ? '#facc15' : '#eab308';
   const marketStroke = isDark ? '#3b82f6' : '#2563eb';
@@ -100,13 +100,15 @@ export default function AggregatedChart({ data, loading, error, theme = 'light' 
               Aggregated Hire vs Market (All Vessels)
             </h2>
             <p className="card-subtitle">
-              Combined daily fleet performance · HS codes hidden in aggregated view
+              {region
+                ? `Combined daily fleet totals for ${region} · HS codes hidden in aggregated view`
+                : 'Combined daily fleet performance · HS codes hidden in aggregated view'}
             </p>
           </div>
           {!error && data.length > 0 && (
             <span className="chart-chip">
               <span className="chart-chip__dot is-pulsing" aria-hidden="true" />
-              All vessels summed
+              {region ? `${region} summed` : 'All vessels summed'}
             </span>
           )}
         </div>

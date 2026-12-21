@@ -1,20 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRate } from '../api/client.js';
-import { REGIONS } from '../constants/regions.js';
 
-const INITIAL_FORM = {
-  vessel: '',
-  region: REGIONS[0],
-  date: '',
-  hireRate: '',
-  marketRate: '',
-  hsCode: '',
-};
-
-export default function DataEntryForm({ role, vessels, onSaved }) {
-  const [form, setForm] = useState(INITIAL_FORM);
+export default function DataEntryForm({ regions, vessels, onSaved, onAuthError }) {
+  const [form, setForm] = useState({
+    vessel: '',
+    region: regions[0] || '',
+    date: '',
+    hireRate: '',
+    marketRate: '',
+    hsCode: '',
+  });
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState(null);
+
+  useEffect(() => {
+    if (!form.region && regions.length > 0) {
+      setForm((prev) => ({ ...prev, region: regions[0] }));
+    }
+  }, [regions, form.region]);
 
   function updateField(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -35,10 +38,10 @@ export default function DataEntryForm({ role, vessels, onSaved }) {
         hsCode: form.hsCode.trim(),
       };
 
-      const saved = await createRate(payload, role);
+      const saved = await createRate(payload);
       setStatus({
         type: 'success',
-        message: `Saved ${saved.vessel} on ${saved.date} (Hire: ${saved.hireRate}, Market: ${saved.marketRate}, HS: ${saved.hsCode}).`,
+        message: `Saved ${saved.vessel} (${saved.region}) on ${saved.date} — Hire: ${saved.hireRate}, Market: ${saved.marketRate}, HS: ${saved.hsCode}.`,
       });
       setForm((prev) => ({
         ...prev,
@@ -48,6 +51,10 @@ export default function DataEntryForm({ role, vessels, onSaved }) {
       }));
       onSaved?.(saved);
     } catch (err) {
+      if (err.status === 401) {
+        onAuthError?.();
+        return;
+      }
       setStatus({
         type: 'error',
         message: err.message || 'Could not save entry.',
@@ -104,7 +111,7 @@ export default function DataEntryForm({ role, vessels, onSaved }) {
               onChange={(e) => updateField('region', e.target.value)}
               required
             >
-              {REGIONS.map((region) => (
+              {regions.map((region) => (
                 <option key={region} value={region}>
                   {region}
                 </option>

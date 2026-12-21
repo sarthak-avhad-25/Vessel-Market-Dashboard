@@ -21,7 +21,7 @@ import {
   renderChartGradients,
 } from './brushConfig.jsx';
 
-export default function VesselChart({ data, loading, error, vessel, theme = 'light' }) {
+export default function VesselChart({ data, loading, error, vessel, region, theme = 'light' }) {
   const isDark = theme === 'dark';
   const hireStroke = isDark ? '#facc15' : '#eab308';
   const marketStroke = isDark ? '#3b82f6' : '#2563eb';
@@ -104,7 +104,7 @@ export default function VesselChart({ data, loading, error, vessel, theme = 'lig
             </h2>
             <p className="card-subtitle">
               {vessel
-                ? `Showing daily rates for ${vessel} · Click legend chips to isolate a series`
+                ? `Showing daily rates for ${vessel}${region ? ` · ${region}` : ''} · Click legend chips to isolate a series`
                 : 'Select a vessel to inspect daily rates'}
             </p>
           </div>

@@ -1,24 +1,70 @@
 const API_BASE = '/api';
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-async function request(path, { method = 'GET', role = 'user', body } = {}) {
-  const headers = {
-    'x-role': role,
-  };
+let cachedCsrfToken = '';
+
+function readCsrfCookie() {
+  if (typeof document === 'undefined') return '';
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function setCsrfToken(token) {
+  if (typeof token === 'string' && token) {
+    cachedCsrfToken = token;
+  }
+}
+
+export async function fetchCsrf() {
+  const response = await fetch(`${API_BASE}/auth/csrf`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (payload.csrfToken) {
+    setCsrfToken(payload.csrfToken);
+  }
+  return cachedCsrfToken || readCsrfCookie();
+}
+
+async function ensureCsrfToken() {
+  return cachedCsrfToken || readCsrfCookie() || fetchCsrf();
+}
+
+async function request(path, { method = 'GET', body } = {}) {
+  const upperMethod = method.toUpperCase();
+  const headers = {};
 
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
 
+  if (UNSAFE_METHODS.has(upperMethod)) {
+    const token = await ensureCsrfToken();
+    if (token) {
+      headers['X-CSRFToken'] = token;
+    }
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
-    method,
+    method: upperMethod,
+    credentials: 'include',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   const payload = await response.json().catch(() => ({}));
 
+  if (payload && typeof payload.csrfToken === 'string' && payload.csrfToken) {
+    setCsrfToken(payload.csrfToken);
+  }
+
   if (!response.ok) {
-    const error = new Error(payload.error || `Request failed (${response.status})`);
+    const message =
+      payload.error ||
+      payload.detail ||
+      `Request failed (${response.status})`;
+    const error = new Error(message);
     error.status = response.status;
     error.details = payload.details;
     throw error;
@@ -27,29 +73,54 @@ async function request(path, { method = 'GET', role = 'user', body } = {}) {
   return payload;
 }
 
-export function fetchVessels(role) {
-  return request('/vessels', { role });
+export function fetchAuthMe() {
+  return request('/auth/me');
 }
 
-export function fetchVesselRates({ vessel, from, to, role }) {
-  const params = new URLSearchParams({ vessel });
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
-  return request(`/rates?${params.toString()}`, { role });
+export function loginUser({ username, password }) {
+  return request('/auth/login', {
+    method: 'POST',
+    body: { username, password },
+  });
 }
 
-export function fetchAggregatedRates({ from, to, role }) {
+export function logoutUser() {
+  return request('/auth/logout', { method: 'POST' });
+}
+
+export function fetchRegions() {
+  return request('/regions');
+}
+
+export function fetchVessels({ region } = {}) {
   const params = new URLSearchParams();
+  if (region) params.set('region', region);
+  const query = params.toString();
+  return request(`/vessels${query ? `?${query}` : ''}`);
+}
+
+export function fetchVesselRates({ vessel, region, from, to }) {
+  const params = new URLSearchParams();
+  if (vessel) params.set('vessel', vessel);
+  if (region) params.set('region', region);
   if (from) params.set('from', from);
   if (to) params.set('to', to);
   const query = params.toString();
-  return request(`/rates/aggregate${query ? `?${query}` : ''}`, { role });
+  return request(`/rates${query ? `?${query}` : ''}`);
 }
 
-export function createRate(entry, role) {
+export function fetchAggregatedRates({ region, from, to } = {}) {
+  const params = new URLSearchParams();
+  if (region) params.set('region', region);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  const query = params.toString();
+  return request(`/rates/aggregate${query ? `?${query}` : ''}`);
+}
+
+export function createRate(entry) {
   return request('/rates', {
     method: 'POST',
-    role,
     body: entry,
   });
 }

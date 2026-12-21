@@ -1,17 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   fetchAggregatedRates,
+  fetchAuthMe,
+  fetchRegions,
   fetchVesselRates,
   fetchVessels,
+  logoutUser,
 } from './api/client.js';
 import AggregatedChart from './components/AggregatedChart.jsx';
 import DataEntryForm from './components/DataEntryForm.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import Header from './components/Header.jsx';
+import LoginView from './components/LoginView.jsx';
 import VesselChart from './components/VesselChart.jsx';
 
+const DEFAULT_FROM = '2025-05-01';
+const DEFAULT_TO = '2025-09-30';
+
 export default function App() {
-  const [role, setRole] = useState('admin');
+  const [user, setUser] = useState(null);
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [view, setView] = useState('vessel'); // 'vessel' | 'admin'
   const [theme, setTheme] = useState(() => {
     try {
@@ -20,6 +28,26 @@ export default function App() {
       return 'light';
     }
   });
+
+  const [regions, setRegions] = useState([]);
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [vessels, setVessels] = useState([]);
+  const [allVessels, setAllVessels] = useState([]);
+  const [selectedVessel, setSelectedVessel] = useState('');
+  const [fromDate, setFromDate] = useState(DEFAULT_FROM);
+  const [toDate, setToDate] = useState(DEFAULT_TO);
+  const [aggRegion, setAggRegion] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const [vesselData, setVesselData] = useState([]);
+  const [vesselLoading, setVesselLoading] = useState(false);
+  const [vesselError, setVesselError] = useState('');
+
+  const [aggData, setAggData] = useState([]);
+  const [aggLoading, setAggLoading] = useState(false);
+  const [aggError, setAggError] = useState('');
+
+  const isAdmin = Boolean(user?.isAdmin);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -52,45 +80,58 @@ export default function App() {
     return () => document.removeEventListener('pointermove', handlePointerMove);
   }, []);
 
-  function handleToggleTheme() {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }
+  const handleAuthExpired = useCallback(() => {
+    setUser(null);
+    setView('vessel');
+    setAggData([]);
+  }, []);
 
-  const [vessels, setVessels] = useState([]);
-  const [selectedVessel, setSelectedVessel] = useState('');
-  const [fromDate, setFromDate] = useState('2025-05-01');
-  const [toDate, setToDate] = useState('2025-09-30');
-  const [refreshTick, setRefreshTick] = useState(0);
+  // Check existing Django session quietly in the background without blocking UI.
+  useEffect(() => {
+    let active = true;
+    fetchAuthMe()
+      .then((res) => {
+        if (!active) return;
+        setUser(res?.authenticated && res?.user ? res.user : null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const [vesselData, setVesselData] = useState([]);
-  const [vesselLoading, setVesselLoading] = useState(false);
-  const [vesselError, setVesselError] = useState('');
-
-  const [aggData, setAggData] = useState([]);
-  const [aggLoading, setAggLoading] = useState(false);
-  const [aggError, setAggError] = useState('');
-
-  function handleRoleChange(nextRole) {
-    setRole(nextRole);
-    if (nextRole !== 'admin' && view === 'admin') {
-      setView('vessel');
-    }
-  }
-
-  function handleNavigate(nextView) {
-    if (nextView === 'admin' && role !== 'admin') {
-      return;
-    }
-    setView(nextView);
-  }
-
-  // Load vessel list for the dropdown and entry-form datalist.
+  // Load authoritative region list immediately for Screen 1 (read-only).
   useEffect(() => {
     let active = true;
 
-    async function loadVessels() {
-      try {
-        const res = await fetchVessels(role);
+    fetchRegions()
+      .then((res) => {
+        if (!active) return;
+        setRegions(Array.isArray(res.regions) ? res.regions : []);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load unfiltered vessels (for Admin entry suggestions) + filtered vessels (for Screen 1 dropdown).
+  useEffect(() => {
+    let active = true;
+
+    fetchVessels()
+      .then((res) => {
+        if (!active) return;
+        setAllVessels(Array.isArray(res.vessels) ? res.vessels : []);
+      })
+      .catch(() => {});
+
+    fetchVessels({ region: selectedRegion })
+      .then((res) => {
         if (!active) return;
         const list = Array.isArray(res.vessels) ? res.vessels : [];
         setVessels(list);
@@ -99,21 +140,25 @@ export default function App() {
           if (list.includes('East Bangkok')) return 'East Bangkok';
           return list[0] ?? '';
         });
-      } catch (err) {
+        if (list.length === 0) {
+          setVesselData([]);
+        }
+      })
+      .catch((err) => {
         if (!active) return;
         setVesselError(err.message || 'Failed to load vessels.');
-      }
-    }
+      });
 
-    loadVessels();
     return () => {
       active = false;
     };
-  }, [role, refreshTick]);
+  }, [selectedRegion, refreshTick]);
 
-  // Load per-vessel daily rates for Screen 1.
+  // Load per-vessel daily rates for Screen 1 (read-only).
   useEffect(() => {
-    if (view !== 'vessel' || !selectedVessel) {
+    if (view !== 'vessel') return undefined;
+    if (!selectedVessel) {
+      setVesselData([]);
       return undefined;
     }
 
@@ -123,9 +168,9 @@ export default function App() {
 
     fetchVesselRates({
       vessel: selectedVessel,
+      region: selectedRegion,
       from: fromDate,
       to: toDate,
-      role,
     })
       .then((res) => {
         if (!active) return;
@@ -144,25 +189,28 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [view, selectedVessel, fromDate, toDate, role, refreshTick]);
+  }, [view, selectedVessel, selectedRegion, fromDate, toDate, refreshTick]);
 
   // Load aggregated daily sums for Screen 2 (Admin only).
   useEffect(() => {
-    if (view !== 'admin' || role !== 'admin') {
-      return undefined;
-    }
+    if (!isAdmin || view !== 'admin') return undefined;
 
     let active = true;
     setAggLoading(true);
     setAggError('');
 
-    fetchAggregatedRates({ role })
+    fetchAggregatedRates({ region: aggRegion })
       .then((res) => {
         if (!active) return;
         setAggData(Array.isArray(res.data) ? res.data : []);
       })
       .catch((err) => {
         if (!active) return;
+        if (err.status === 401) {
+          handleAuthExpired();
+          setShowAdminLogin(true);
+          return;
+        }
         setAggData([]);
         setAggError(err.message || 'Failed to load aggregated rates.');
       })
@@ -174,7 +222,35 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [view, role, refreshTick]);
+  }, [isAdmin, view, aggRegion, refreshTick, handleAuthExpired]);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }
+
+  function handleLoginSuccess(authenticatedUser) {
+    setUser(authenticatedUser);
+    setShowAdminLogin(false);
+    setView('admin');
+    setAggError('');
+  }
+
+  async function handleLogout() {
+    try {
+      await logoutUser();
+    } catch {
+      // Clear local state even if network fails.
+    }
+    handleAuthExpired();
+  }
+
+  function handleNavigate(nextView) {
+    if (nextView === 'admin' && !isAdmin) {
+      setShowAdminLogin(true);
+      return;
+    }
+    setView(nextView);
+  }
 
   function handleEntrySaved() {
     setRefreshTick((tick) => tick + 1);
@@ -188,10 +264,11 @@ export default function App() {
       </div>
 
       <Header
-        role={role}
-        onRoleChange={handleRoleChange}
+        user={user}
         view={view}
         onNavigate={handleNavigate}
+        onOpenAdminLogin={() => setShowAdminLogin(true)}
+        onLogout={handleLogout}
         theme={theme}
         onToggleTheme={handleToggleTheme}
       />
@@ -200,6 +277,9 @@ export default function App() {
         {view === 'vessel' ? (
           <>
             <FilterBar
+              regions={regions}
+              selectedRegion={selectedRegion}
+              onRegionChange={setSelectedRegion}
               vessels={vessels}
               selectedVessel={selectedVessel}
               onVesselChange={setSelectedVessel}
@@ -207,9 +287,10 @@ export default function App() {
               onFromDateChange={setFromDate}
               toDate={toDate}
               onToDateChange={setToDate}
-              onResetDates={() => {
-                setFromDate('2025-05-01');
-                setToDate('2025-09-30');
+              onResetFilters={() => {
+                setSelectedRegion('');
+                setFromDate(DEFAULT_FROM);
+                setToDate(DEFAULT_TO);
               }}
             />
             <VesselChart
@@ -217,32 +298,85 @@ export default function App() {
               loading={vesselLoading}
               error={vesselError}
               vessel={selectedVessel}
+              region={selectedRegion}
               theme={theme}
             />
           </>
         ) : (
           <>
+            <section className="agg-filter-row" aria-label="Aggregated view region filter">
+              <div className="filter-card agg-region-card">
+                <div className="filter-card__head">
+                  <label className="filter-label" htmlFor="agg-region-select">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.9" />
+                      <path
+                        d="M3.5 12H20.5M12 3C14.5 5.6 15.8 8.7 15.8 12C15.8 15.3 14.5 18.4 12 21M12 3C9.5 5.6 8.2 8.7 8.2 12C8.2 15.3 9.5 18.4 12 21"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                      />
+                    </svg>
+                    Filter Region (Optional)
+                  </label>
+                  {aggRegion && (
+                    <button
+                      type="button"
+                      className="filter-reset-btn"
+                      onClick={() => setAggRegion('')}
+                    >
+                      All Vessels
+                    </button>
+                  )}
+                </div>
+                <select
+                  id="agg-region-select"
+                  className="filter-control"
+                  value={aggRegion}
+                  onChange={(e) => setAggRegion(e.target.value)}
+                >
+                  <option value="">All Regions (All Vessels)</option>
+                  {regions.map((region) => (
+                    <option key={region} value={region}>
+                      {region}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </section>
+
             <AggregatedChart
               data={aggData}
               loading={aggLoading}
               error={aggError}
+              region={aggRegion}
               theme={theme}
             />
-            {role === 'admin' && (
+            {isAdmin && (
               <DataEntryForm
-                role={role}
-                vessels={vessels}
+                regions={regions}
+                vessels={allVessels}
                 onSaved={handleEntrySaved}
+                onAuthError={() => {
+                  handleAuthExpired();
+                  setShowAdminLogin(true);
+                }}
               />
             )}
           </>
         )}
       </main>
 
+      {showAdminLogin && (
+        <LoginView
+          onSuccess={handleLoginSuccess}
+          onClose={() => setShowAdminLogin(false)}
+        />
+      )}
+
       <footer className="app-footer">
         <span>Vessel Market Dashboard</span>
         <span className="app-footer__sep" aria-hidden="true">•</span>
-        <span>Active role: {role === 'admin' ? 'Office Admin' : 'Office User'}</span>
+        <span>{isAdmin ? `Office Admin (${user.username})` : 'Office User (View Only)'}</span>
       </footer>
     </div>
   );

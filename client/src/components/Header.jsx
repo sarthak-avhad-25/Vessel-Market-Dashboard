@@ -1,12 +1,13 @@
 export default function Header({
-  role,
-  onRoleChange,
+  user,
   view,
   onNavigate,
+  onOpenAdminLogin,
+  onLogout,
   theme,
   onToggleTheme,
 }) {
-  const isAdmin = role === 'admin';
+  const isAdmin = Boolean(user?.isAdmin);
   const isDark = theme === 'dark';
 
   return (
@@ -40,8 +41,8 @@ export default function Header({
             <h1 className="app-title">Vessel Market Dashboard</h1>
             <span className="app-subtitle">
               {view === 'admin'
-                ? 'Fleet aggregation & daily entry'
-                : 'Daily hire vs. market performance'}
+                ? 'Admin View · Fleet aggregation & daily entry'
+                : 'User View · Daily hire vs. market performance'}
             </span>
           </div>
         </div>
@@ -78,29 +79,14 @@ export default function Header({
             </span>
           </button>
 
-          <div
-            className={`role-toggle ${isAdmin ? 'is-admin' : 'is-user'}`}
-            role="group"
-            aria-label="User role"
-          >
-            <span className="role-toggle__thumb" aria-hidden="true" />
-            <button
-              type="button"
-              className={`role-toggle__btn ${!isAdmin ? 'is-active' : ''}`}
-              onClick={() => onRoleChange('user')}
-              aria-pressed={!isAdmin}
-            >
-              Office User
-            </button>
-            <button
-              type="button"
-              className={`role-toggle__btn ${isAdmin ? 'is-active' : ''}`}
-              onClick={() => onRoleChange('admin')}
-              aria-pressed={isAdmin}
-            >
-              Office Admin
-            </button>
-          </div>
+          {user && isAdmin && (
+            <div className="user-pill" title={`Signed in as ${user.username} (Office Admin)`}>
+              <span className="user-pill__name">{user.username}</span>
+              {view === 'admin' && (
+                <span className="user-pill__role is-admin">Admin</span>
+              )}
+            </div>
+          )}
 
           {view === 'admin' ? (
             <button
@@ -121,24 +107,32 @@ export default function Header({
               Back
             </button>
           ) : (
-            isAdmin && (
-              <button
-                key="admin-btn"
-                type="button"
-                className="primary-btn nav-btn-enter"
-                onClick={() => onNavigate('admin')}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M12 3L4 7V12C4 16.97 7.41 21.6 12 22.8C16.59 21.6 20 16.97 20 12V7L12 3Z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                Admin
-              </button>
-            )
+            <button
+              key="admin-btn"
+              type="button"
+              className="primary-btn nav-btn-enter"
+              onClick={() => (isAdmin ? onNavigate('admin') : onOpenAdminLogin())}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 3L4 7V12C4 16.97 7.41 21.6 12 22.8C16.59 21.6 20 16.97 20 12V7L12 3Z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Admin
+            </button>
+          )}
+
+          {user && (
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={onLogout}
+            >
+              Sign Out
+            </button>
           )}
         </div>
       </div>

@@ -1,4 +1,7 @@
 export default function FilterBar({
+  regions,
+  selectedRegion,
+  onRegionChange,
   vessels,
   selectedVessel,
   onVesselChange,
@@ -6,12 +9,45 @@ export default function FilterBar({
   onFromDateChange,
   toDate,
   onToDateChange,
-  onResetDates,
+  onResetFilters,
 }) {
-  const isCustomRange = fromDate !== '2025-05-01' || toDate !== '2025-09-30';
+  const isCustom =
+    Boolean(selectedRegion) ||
+    fromDate !== '2025-05-01' ||
+    toDate !== '2025-09-30';
 
   return (
     <section className="filter-grid" aria-label="Chart filters">
+      <div className="filter-card">
+        <div className="filter-card__head">
+          <label className="filter-label" htmlFor="region-select">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.9" />
+              <path
+                d="M3.5 12H20.5M12 3C14.5 5.6 15.8 8.7 15.8 12C15.8 15.3 14.5 18.4 12 21M12 3C9.5 5.6 8.2 8.7 8.2 12C8.2 15.3 9.5 18.4 12 21"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+            </svg>
+            Region
+          </label>
+          <span className="filter-meta">{regions.length} regions</span>
+        </div>
+        <select
+          id="region-select"
+          className="filter-control"
+          value={selectedRegion}
+          onChange={(e) => onRegionChange(e.target.value)}
+        >
+          <option value="">All Regions</option>
+          {regions.map((region) => (
+            <option key={region} value={region}>
+              {region}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="filter-card">
         <div className="filter-card__head">
           <label className="filter-label" htmlFor="vessel-select">
@@ -36,7 +72,7 @@ export default function FilterBar({
           disabled={vessels.length === 0}
         >
           {vessels.length === 0 ? (
-            <option value="">No vessels available</option>
+            <option value="">No vessels in region</option>
           ) : (
             vessels.map((vessel) => (
               <option key={vessel} value={vessel}>
@@ -76,11 +112,11 @@ export default function FilterBar({
             </svg>
             To Date
           </label>
-          {isCustomRange && onResetDates && (
+          {isCustom && onResetFilters && (
             <button
               type="button"
               className="filter-reset-btn"
-              onClick={onResetDates}
+              onClick={onResetFilters}
             >
               Reset
             </button>

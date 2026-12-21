@@ -610,8 +610,8 @@ body {
 /* Filter bar (Screen 1) */
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .filter-card {
@@ -634,6 +634,10 @@ body {
 
 .filter-card:nth-child(3) {
   animation-delay: 110ms;
+}
+
+.filter-card:nth-child(4) {
+  animation-delay: 165ms;
 }
 
 .filter-card:hover {
@@ -1386,6 +1390,187 @@ body {
   font-weight: 400;
 }
 
+/* Authenticated user pill & secondary button */
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  background: var(--surface-track);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.user-pill__name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-pill__role {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--surface-chip);
+  color: var(--text-label);
+  border: 1px solid var(--border);
+}
+
+.user-pill__role.is-admin {
+  color: var(--admin-pill-text);
+  background: var(--admin-pill-bg);
+  border-color: var(--admin-pill-border);
+}
+
+.secondary-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-track);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease,
+    color 0.18s ease, transform 0.15s var(--ease-out-expo);
+}
+
+.secondary-btn:hover {
+  background: var(--surface);
+  border-color: var(--border-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.secondary-btn:active {
+  transform: scale(0.97);
+}
+
+.secondary-btn:focus-visible {
+  outline: 2px solid var(--market);
+  outline-offset: 2px;
+}
+
+/* Aggregated screen optional region filter */
+.agg-filter-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.agg-region-card {
+  width: 100%;
+  max-width: 340px;
+}
+
+/* Session boot loader & Sign-In screen */
+.boot-loader {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.boot-loader__spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--border);
+  border-top-color: var(--market);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: btnFadeIn 0.2s ease;
+}
+
+.login-card {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  padding: 30px;
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.modal-close-btn:hover {
+  background: var(--surface-chip);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.login-card__brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.login-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.login-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-submit {
+  width: 100%;
+  justify-content: center;
+  padding: 11px 18px;
+  margin-top: 4px;
+}
+
 /* Subtle footer */
 .app-footer {
   position: relative;
@@ -1408,6 +1593,7 @@ body {
 }
 
 @media (max-width: 1024px) {
+  .filter-grid,
   .kpi-grid,
   .skeleton-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
