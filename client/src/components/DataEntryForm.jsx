@@ -59,7 +59,11 @@ export default function DataEntryForm({ role, vessels, onSaved }) {
   }
 
   return (
-    <section className="card entry-card" aria-labelledby="entry-form-title">
+    <section
+      className="card entry-card reveal-up"
+      style={{ '--stagger': '160ms' }}
+      aria-labelledby="entry-form-title"
+    >
       <div className="entry-card__header">
         <div>
           <h2 id="entry-form-title" className="card-title">
@@ -162,15 +166,30 @@ export default function DataEntryForm({ role, vessels, onSaved }) {
 
         <div className="entry-form__footer">
           <button type="submit" className="primary-btn" disabled={submitting}>
+            {submitting && <span className="btn-spinner" aria-hidden="true" />}
             {submitting ? 'Saving...' : 'Save Daily Entry'}
           </button>
 
           {status && (
             <div
+              key={`${status.type}-${status.message}`}
               className={`status-banner status-banner--${status.type}`}
               role={status.type === 'error' ? 'alert' : 'status'}
             >
-              <span>{status.message}</span>
+              <span className="status-banner__content">
+                {status.type === 'success' ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                    <path d="M8.5 12.2L10.9 14.6L15.8 9.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                    <path d="M12 8V12.5M12 16H12.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                )}
+                <span>{status.message}</span>
+              </span>
               {Array.isArray(status.details) && status.details.length > 0 && (
                 <ul className="status-banner__list">
                   {status.details.map((detail) => (

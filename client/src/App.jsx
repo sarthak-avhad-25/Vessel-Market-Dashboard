@@ -13,6 +13,48 @@ import VesselChart from './components/VesselChart.jsx';
 export default function App() {
   const [role, setRole] = useState('admin');
   const [view, setView] = useState('vessel'); // 'vessel' | 'admin'
+  const [theme, setTheme] = useState(() => {
+    try {
+      return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('vmd-theme', theme);
+    } catch {
+      // Ignore storage errors (e.g. private browsing restrictions).
+    }
+  }, [theme]);
+
+  // Subtle cursor-tracking spotlight across interactive cards (zero React re-renders).
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      !window.matchMedia?.('(pointer: fine)').matches ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return undefined;
+    }
+
+    function handlePointerMove(event) {
+      const target = event.target?.closest?.('.kpi-card, .filter-card, .card');
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+      target.style.setProperty('--my', `${event.clientY - rect.top}px`);
+    }
+
+    document.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => document.removeEventListener('pointermove', handlePointerMove);
+  }, []);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }
 
   const [vessels, setVessels] = useState([]);
   const [selectedVessel, setSelectedVessel] = useState('');
@@ -140,14 +182,21 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <div className="ambient-orbs" aria-hidden="true">
+        <span className="ambient-orb ambient-orb--blue" />
+        <span className="ambient-orb ambient-orb--amber" />
+      </div>
+
       <Header
         role={role}
         onRoleChange={handleRoleChange}
         view={view}
         onNavigate={handleNavigate}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
       />
 
-      <main className="page-container">
+      <main key={view} className="page-container view-enter">
         {view === 'vessel' ? (
           <>
             <FilterBar
@@ -168,6 +217,7 @@ export default function App() {
               loading={vesselLoading}
               error={vesselError}
               vessel={selectedVessel}
+              theme={theme}
             />
           </>
         ) : (
@@ -176,6 +226,7 @@ export default function App() {
               data={aggData}
               loading={aggLoading}
               error={aggError}
+              theme={theme}
             />
             {role === 'admin' && (
               <DataEntryForm
@@ -187,6 +238,12 @@ export default function App() {
           </>
         )}
       </main>
+
+      <footer className="app-footer">
+        <span>Vessel Market Dashboard</span>
+        <span className="app-footer__sep" aria-hidden="true">•</span>
+        <span>Active role: {role === 'admin' ? 'Office Admin' : 'Office User'}</span>
+      </footer>
     </div>
   );
 }

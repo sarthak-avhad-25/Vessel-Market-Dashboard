@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Area,
   Brush,
@@ -9,16 +9,27 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import AnimatedNumber from './AnimatedNumber.jsx';
 import ChartLegend from './ChartLegend.jsx';
+import ChartSkeleton from './ChartSkeleton.jsx';
 import KpiStrip from './KpiStrip.jsx';
 import RateTooltip from './RateTooltip.jsx';
 import {
-  formatBrushDate,
-  renderBrushTraveller,
+  DateAxisTick,
+  createBrushTraveller,
+  formatShortDate,
   renderChartGradients,
 } from './brushConfig.jsx';
 
-export default function VesselChart({ data, loading, error, vessel }) {
+export default function VesselChart({ data, loading, error, vessel, theme = 'light' }) {
+  const isDark = theme === 'dark';
+  const hireStroke = isDark ? '#facc15' : '#eab308';
+  const marketStroke = isDark ? '#3b82f6' : '#2563eb';
+  const dotOutline = isDark ? '#0f172a' : '#ffffff';
+  const brushTraveller = useMemo(() => createBrushTraveller(isDark), [isDark]);
+  const [showHire, setShowHire] = useState(true);
+  const [showMarket, setShowMarket] = useState(true);
+
   const brushKey = `${vessel}-${data.length}-${data[0]?.date ?? ''}-${data[data.length - 1]?.date ?? ''}`;
 
   const kpis = useMemo(() => {
@@ -35,19 +46,25 @@ export default function VesselChart({ data, loading, error, vessel }) {
     return [
       {
         label: 'Avg Hire Rate',
-        value: avgHire.toFixed(1),
+        value: <AnimatedNumber value={avgHire} decimals={1} />,
         accent: 'hire',
         subtext: `${count} daily entries`,
       },
       {
         label: 'Avg Market Rate',
-        value: avgMarket.toFixed(1),
+        value: <AnimatedNumber value={avgMarket} decimals={1} />,
         accent: 'market',
         subtext: `${data[0].date} to ${latest.date}`,
       },
       {
         label: 'Avg Spread (H − M)',
-        value: `${avgSpread > 0 ? '+' : ''}${avgSpread.toFixed(1)}`,
+        value: (
+          <AnimatedNumber
+            value={avgSpread}
+            decimals={1}
+            prefix={avgSpread > 0 ? '+' : ''}
+          />
+        ),
         tone: avgSpread >= 0 ? 'positive' : 'negative',
         badge: `${spreadPct > 0 ? '+' : ''}${spreadPct.toFixed(1)}%`,
         badgeTone: avgSpread >= 0 ? 'positive' : 'negative',
@@ -63,71 +80,91 @@ export default function VesselChart({ data, loading, error, vessel }) {
     ];
   }, [data]);
 
+  function handleToggleHire() {
+    setShowHire((prev) => (prev && !showMarket ? prev : !prev));
+  }
+
+  function handleToggleMarket() {
+    setShowMarket((prev) => (prev && !showHire ? prev : !prev));
+  }
+
+  if (loading) {
+    return <ChartSkeleton />;
+  }
+
   return (
     <div className="view-stack">
-      {!loading && !error && kpis.length > 0 && <KpiStrip items={kpis} />}
+      {!error && kpis.length > 0 && <KpiStrip items={kpis} />}
 
-      <section className="card chart-card" aria-labelledby="vessel-chart-title">
+      <section className="card chart-card reveal-up" aria-labelledby="vessel-chart-title">
         <div className="chart-card__header">
           <div>
             <h2 id="vessel-chart-title" className="card-title">
               Hire vs Market Rate (Hover to see HS Code)
             </h2>
             <p className="card-subtitle">
-              {vessel ? `Showing daily rates for ${vessel}` : 'Select a vessel to inspect daily rates'}
+              {vessel
+                ? `Showing daily rates for ${vessel} · Click legend chips to isolate a series`
+                : 'Select a vessel to inspect daily rates'}
             </p>
           </div>
-          {!loading && !error && data.length > 0 && (
+          {!error && data.length > 0 && (
             <span className="chart-chip">
-              <span className="chart-chip__dot" aria-hidden="true" />
-              Drag bottom slider to zoom
+              <span className="chart-chip__dot is-pulsing" aria-hidden="true" />
+              Drag slider to zoom
             </span>
           )}
         </div>
 
-        {loading && <div className="chart-state">Loading vessel rates...</div>}
-
-        {!loading && error && (
+        {error && (
           <div className="chart-state chart-state--error" role="alert">
             {error}
           </div>
         )}
 
-        {!loading && !error && data.length === 0 && (
+        {!error && data.length === 0 && (
           <div className="chart-state">
             No rate records found for {vessel || 'this vessel'} in the selected date range.
           </div>
         )}
 
-        {!loading && !error && data.length > 0 && (
+        {!error && data.length > 0 && (
           <>
             <div className="chart-wrapper">
-              <ResponsiveContainer width="100%" height={375}>
+              <ResponsiveContainer width="100%" height={385}>
                 <ComposedChart
                   data={data}
-                  margin={{ top: 14, right: 56, left: 6, bottom: 12 }}
+                  margin={{ top: 14, right: 72, left: 10, bottom: 10 }}
                 >
-                  {renderChartGradients('vessel')}
-                  <CartesianGrid stroke="#e8edf3" strokeDasharray="3 3" vertical={false} />
+                  {renderChartGradients('vessel', isDark)}
+                  <CartesianGrid
+                    stroke={isDark ? '#1e2d4a' : '#e8edf3'}
+                    strokeDasharray="3 3"
+                    vertical={false}
+                  />
                   <XAxis
                     dataKey="date"
-                    angle={-28}
-                    textAnchor="end"
-                    height={56}
-                    minTickGap={24}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
-                    stroke="#cbd5e1"
+                    height={46}
+                    minTickGap={44}
+                    interval="preserveStartEnd"
+                    tick={<DateAxisTick isDark={isDark} />}
+                    stroke={isDark ? '#334155' : '#cbd5e1'}
                     tickLine={false}
+                    padding={{ left: 12, right: 12 }}
                   />
                   <YAxis
                     domain={[0, (max) => Math.ceil((max * 1.15) / 10) * 10 || 100]}
-                    tick={{ fontSize: 12, fill: '#64748b' }}
+                    tick={{ fontSize: 12, fill: isDark ? '#94a3b8' : '#64748b' }}
                     axisLine={false}
                     tickLine={false}
                     width={46}
                   />
                   <Tooltip
-                    cursor={{ stroke: '#94a3b8', strokeWidth: 1, strokeDasharray: '4 4' }}
+                    cursor={{
+                      stroke: isDark ? '#475569' : '#94a3b8',
+                      strokeWidth: 1,
+                      strokeDasharray: '4 4',
+                    }}
                     content={
                       <RateTooltip
                         hireLabel="Hire Rate"
@@ -142,38 +179,52 @@ export default function VesselChart({ data, loading, error, vessel }) {
                     type="monotone"
                     dataKey="hireRate"
                     name="Hire Rate"
-                    stroke="#eab308"
-                    strokeWidth={2.2}
+                    hide={!showHire}
+                    stroke={hireStroke}
+                    strokeWidth={2.3}
                     fill="url(#vesselHireArea)"
-                    dot={{ r: 2.3, fill: '#eab308', strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: '#eab308', stroke: '#ffffff', strokeWidth: 2 }}
-                    isAnimationActive={false}
+                    dot={{ r: 2.3, fill: hireStroke, strokeWidth: 0 }}
+                    activeDot={{ r: 5.5, fill: hireStroke, stroke: dotOutline, strokeWidth: 2 }}
+                    isAnimationActive
+                    animationDuration={680}
+                    animationEasing="ease-out"
                   />
                   <Area
                     type="monotone"
                     dataKey="marketRate"
                     name="Market Rate"
-                    stroke="#2563eb"
-                    strokeWidth={2.2}
+                    hide={!showMarket}
+                    stroke={marketStroke}
+                    strokeWidth={2.3}
                     fill="url(#vesselMarketArea)"
-                    dot={{ r: 2.3, fill: '#2563eb', strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: '#2563eb', stroke: '#ffffff', strokeWidth: 2 }}
-                    isAnimationActive={false}
+                    dot={{ r: 2.3, fill: marketStroke, strokeWidth: 0 }}
+                    activeDot={{ r: 5.5, fill: marketStroke, stroke: dotOutline, strokeWidth: 2 }}
+                    isAnimationActive
+                    animationBegin={100}
+                    animationDuration={680}
+                    animationEasing="ease-out"
                   />
                   <Brush
                     key={brushKey}
                     dataKey="date"
-                    height={30}
-                    stroke="#94a3b8"
+                    height={32}
+                    stroke={isDark ? '#334155' : '#94a3b8'}
                     fill="url(#vesselBrushGradient)"
-                    travellerWidth={9}
-                    traveller={renderBrushTraveller}
-                    tickFormatter={formatBrushDate}
+                    travellerWidth={10}
+                    traveller={brushTraveller}
+                    tickFormatter={formatShortDate}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <ChartLegend hireLabel="Hire Rate" marketLabel="Market Rate" />
+            <ChartLegend
+              hireLabel="Hire Rate"
+              marketLabel="Market Rate"
+              showHire={showHire}
+              showMarket={showMarket}
+              onToggleHire={handleToggleHire}
+              onToggleMarket={handleToggleMarket}
+            />
           </>
         )}
       </section>

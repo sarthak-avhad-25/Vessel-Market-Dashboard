@@ -1,8 +1,14 @@
 export default function KpiStrip({ items }) {
   return (
     <section className="kpi-grid" aria-label="Performance summary">
-      {items.map((item) => (
-        <div key={item.label} className="kpi-card">
+      {items.map((item, index) => (
+        <div
+          key={item.label}
+          className={`kpi-card ${item.accent ? `kpi-card--${item.accent}` : ''} ${
+            item.tone ? `kpi-card--${item.tone}` : ''
+          }`}
+          style={{ '--stagger': `${index * 60}ms` }}
+        >
           <div className="kpi-card__top">
             <span className="kpi-card__label">{item.label}</span>
             {item.accent && (

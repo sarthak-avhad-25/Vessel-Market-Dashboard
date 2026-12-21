@@ -1,3 +1,5 @@
+import { formatFullDate } from './brushConfig.jsx';
+
 export default function RateTooltip({
   active,
   payload,
@@ -20,7 +22,10 @@ export default function RateTooltip({
 
   return (
     <div className="rate-tooltip">
-      <div className="rate-tooltip__date">{label}</div>
+      <div className="rate-tooltip__date">
+        <span>{formatFullDate(label)}</span>
+        <span className="rate-tooltip__iso">{label}</span>
+      </div>
 
       <div className="rate-tooltip__metric">
         <span className="rate-tooltip__label">

@@ -1,5 +1,13 @@
-export default function Header({ role, onRoleChange, view, onNavigate }) {
+export default function Header({
+  role,
+  onRoleChange,
+  view,
+  onNavigate,
+  theme,
+  onToggleTheme,
+}) {
   const isAdmin = role === 'admin';
+  const isDark = theme === 'dark';
 
   return (
     <header className="app-header">
@@ -39,7 +47,43 @@ export default function Header({ role, onRoleChange, view, onNavigate }) {
         </div>
 
         <div className="header-actions">
-          <div className="role-toggle" role="group" aria-label="User role">
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span className={`theme-btn__icon ${isDark ? 'is-dark' : ''}`} aria-hidden="true">
+              {isDark ? (
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="2" />
+                  <path
+                    d="M12 2.5V5M12 19V21.5M4.93 4.93L6.7 6.7M17.3 17.3L19.07 19.07M2.5 12H5M19 12H21.5M4.93 19.07L6.7 17.3M17.3 6.7L19.07 4.93"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </span>
+          </button>
+
+          <div
+            className={`role-toggle ${isAdmin ? 'is-admin' : 'is-user'}`}
+            role="group"
+            aria-label="User role"
+          >
+            <span className="role-toggle__thumb" aria-hidden="true" />
             <button
               type="button"
               className={`role-toggle__btn ${!isAdmin ? 'is-active' : ''}`}
@@ -60,8 +104,9 @@ export default function Header({ role, onRoleChange, view, onNavigate }) {
 
           {view === 'admin' ? (
             <button
+              key="back-btn"
               type="button"
-              className="primary-btn"
+              className="primary-btn nav-btn-enter"
               onClick={() => onNavigate('vessel')}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -78,8 +123,9 @@ export default function Header({ role, onRoleChange, view, onNavigate }) {
           ) : (
             isAdmin && (
               <button
+                key="admin-btn"
                 type="button"
-                className="primary-btn"
+                className="primary-btn nav-btn-enter"
                 onClick={() => onNavigate('admin')}
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
